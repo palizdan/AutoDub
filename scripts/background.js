@@ -8,6 +8,10 @@ chrome.storage.local.get(['ladStatus'], (res) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'STATUS_UPDATE' && typeof message.status === 'string') { currentStatus = message.status; chrome.storage.local.set({ladStatus:currentStatus}); }
   if (message.type === 'SESSION_FAILED') { chrome.storage.local.set({isDubbingEnabled:false}); }
+  if (message.type === 'OPEN_AUTODUB_POPUP') {
+    if (!sender.tab?.url?.startsWith('https://www.youtube.com/')) {sendResponse({ok:false});return;}
+    chrome.action.openPopup().then(()=>sendResponse({ok:true})).catch(()=>sendResponse({ok:false}));return true;
+  }
   if (message.type === 'GET_STATUS') {
     sendResponse({ status: currentStatus });
     return true;

@@ -14,8 +14,10 @@ Live AI audio translation for Chrome. Design by [Yasin](https://palizdan.com/).
 - Speech tempo: 0.85–1.25×; independent dub and background volume.
 - Original mix, speech-reduced stereo background focus, or automatic ducking while translated speech plays.
 - Speech clarity and experimental Iranian Persian translation guidance with Gemini 4.
+- AutoDub’s blue player button opens the extension on YouTube. If Chrome prevents starting capture from the player, open AutoDub in the Chrome toolbar first.
+- Redesigned local usage dashboard with listening trends, languages, source websites and activity hours.
 
-AutoDub sends audio from the selected tab directly to Google's Gemini API while dubbing is running. API keys are stored in the user's local browser extension storage, not in this repository. API model availability, limits and billing depend on the user's own Google account; audio processing and translation quality are not guaranteed. Background focus is not full neural source separation. Original effects follow the video; translated speech may lag.
+The YouTube content script adds a player button only; it does not read video transcripts, account information or start audio capture. AutoDub sends audio from the selected tab directly to Google's Gemini API while dubbing is running. API keys are stored in the user's local browser extension storage, not in this repository. API model availability, limits and billing depend on the user's own Google account; audio processing and translation quality are not guaranteed. Background focus is not full neural source separation. Original effects follow the video; translated speech may lag.
 
 ## Credits and license
 

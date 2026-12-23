@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AutoDub",
-  "version": "1.4",
+  "version": "1.5",
   "description": "Live AI dubbing with Gemini, speech speed and synchronized ambience. Design by Yasin.",
   "permissions": [
     "tabCapture",
@@ -30,5 +30,19 @@
   },
   "background": {
     "service_worker": "scripts/background.js"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "scripts/youtube-controls.js"
+      ],
+      "css": [
+        "scripts/youtube-controls.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

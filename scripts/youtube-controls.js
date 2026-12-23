@@ -1,0 +1,11 @@
+// Scope: YouTube player chrome only. No media capture from this content script.
+(() => {
+  const ID='autodub-player-button';let scheduled=false;
+  function insert(){scheduled=false;const player=document.getElementById('movie_player');if(!player)return;const controls=player.querySelector('.ytp-right-controls');if(!controls)return;let button=controls.querySelector('#'+ID);if(button)return;button=document.createElement('button');button.type='button';button.id=ID;button.className='ytp-button autodub-player-button';button.setAttribute('aria-label','Open AutoDub live dubbing');button.title='AutoDub · Live dubbing';
+    const badge=document.createElement('span');badge.className='autodub-player-badge';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 32 32');svg.setAttribute('aria-hidden','true');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M7 6h18a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H14l-6 4v-4H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z M9 15h1 M13 12v8 M16 9v14 M19 12v8 M23 15h1');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','2.1');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);badge.append(svg);button.append(badge);
+    button.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();try{const result=await chrome.runtime.sendMessage({type:'OPEN_AUTODUB_POPUP'});if(!result?.ok)throw new Error('open popup unavailable');}catch{button.title='Open AutoDub from the Chrome toolbar to grant tab access';badge.classList.add('autodub-attention');setTimeout(()=>badge.classList.remove('autodub-attention'),1500);}});
+    const cc=controls.querySelector('.ytp-subtitles-button');const settings=controls.querySelector('.ytp-settings-button');if(cc)cc.after(button);else if(settings)settings.before(button);else controls.prepend(button);
+  }
+  function queue(){if(!scheduled){scheduled=true;requestAnimationFrame(insert);}}
+  const observer=new MutationObserver(queue);observer.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('yt-navigate-finish',queue);queue();
+})();
