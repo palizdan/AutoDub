@@ -145,9 +145,32 @@ document.addEventListener('DOMContentLoaded', () => {
     customSelectOptions.appendChild(customOpt);
   });
 
+  // All settings use the same local AutoDub menu rather than OS dropdowns.
+  const customSettings = new Map();
+  function decorateSelect(id) {
+    const select=document.getElementById(id);
+    const container=document.createElement('div');container.className='custom-select unified-select';
+    const trigger=document.createElement('button');trigger.type='button';trigger.className='custom-select-trigger';trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+    const label=document.createElement('span');label.className='unified-label';
+    const icon=document.createElement('i');icon.className='i caret custom-select-arrow';icon.setAttribute('aria-hidden','true');trigger.append(label,icon);
+    const options=document.createElement('div');options.className='custom-options';options.id=id+'-custom-options';options.setAttribute('role','listbox');trigger.setAttribute('aria-controls',options.id);trigger.setAttribute('aria-label',select.labels?.[0]?.textContent||id);
+    container.append(trigger,options);select.after(container);select.classList.add('hidden');
+    const close=()=>{container.classList.remove('open');trigger.setAttribute('aria-expanded','false');};
+    const open=()=>{customSelectContainer.classList.remove('open');for(const o of customSettings.values())o.close();container.classList.add('open');trigger.setAttribute('aria-expanded','true');};
+    const sync=()=>{label.textContent=select.selectedOptions[0]?.textContent||'';for(const opt of options.children){const selected=opt.dataset.value===select.value;opt.classList.toggle('selected',selected);opt.setAttribute('aria-selected',String(selected));}};
+    for(const entry of select.options){const opt=document.createElement('button');opt.type='button';opt.className='custom-option';opt.dataset.value=entry.value;opt.setAttribute('role','option');opt.textContent=entry.textContent;opt.addEventListener('click',()=>{select.value=entry.value;sync();select.dispatchEvent(new Event('change',{bubbles:true}));close();trigger.focus();});options.append(opt);}
+    trigger.addEventListener('click',()=>container.classList.contains('open')?close():open());
+    trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open();const current=Array.from(options.children).find(x=>x.dataset.value===select.value);(current||options.firstElementChild)?.focus();}else if(e.key==='Escape'){close();}});
+    options.addEventListener('keydown',e=>{if(e.key==='Escape'){close();trigger.focus();}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const next=e.key==='ArrowDown'?document.activeElement?.nextElementSibling:document.activeElement?.previousElementSibling;(next||options.firstElementChild)?.focus();}});
+    document.addEventListener('click',e=>{if(!container.contains(e.target))close();});select.addEventListener('change',sync);sync();customSettings.set(id,{sync,close});
+  }
+  decorateSelect('backgroundMode');decorateSelect('model');
+  customSelectContainer.addEventListener('click',()=>{for(const menu of customSettings.values())menu.close();});
+
   const qualityDefaults = { model: 'gemini-3.5-live-translate-preview', speed: 1, backgroundMode: 'mix', originalVolume: 0, dubVolume: 100, clarity: true, naturalPersian: true };
   const qualityKeys = Object.keys(qualityDefaults);
   function updateQualityLabels() {
+    for(const id of ['speed','originalVolume','dubVolume']){const el=document.getElementById(id);el.style.setProperty('--fill',100*(Number(el.value)-Number(el.min))/(Number(el.max)-Number(el.min))+'%');}
     document.getElementById('speedValue').textContent = Number(document.getElementById('speed').value).toFixed(2) + '×';
     document.getElementById('originalValue').textContent = document.getElementById('originalVolume').value + '%';
     document.getElementById('dubValue').textContent = document.getElementById('dubVolume').value + '%';
@@ -160,6 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function saveQuality() { updateQualityLabels(); chrome.storage.local.set(readQuality(), () => chrome.runtime.sendMessage({type:'SETTINGS_CHANGED'}).catch(()=>{})); }
   chrome.storage.local.get(qualityDefaults, (r) => {
     for (const k of qualityKeys) { const el = document.getElementById(k); if (el.type === 'checkbox') el.checked = r[k]; else el.value = r[k]; }
+    for(const menu of customSettings.values())menu.sync();
     updateQualityLabels();
   });
   document.getElementById('backgroundMode').addEventListener('change',()=>{if(document.getElementById('backgroundMode').value!=='mix' && Number(document.getElementById('originalVolume').value)===0)document.getElementById('originalVolume').value=65;});

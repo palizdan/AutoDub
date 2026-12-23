@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AutoDub",
-  "version": "1.5",
+  "version": "1.6.1",
   "description": "Live AI dubbing with Gemini, speech speed and synchronized ambience. Design by Yasin.",
   "permissions": [
     "tabCapture",

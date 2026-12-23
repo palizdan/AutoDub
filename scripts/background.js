@@ -8,9 +8,28 @@ chrome.storage.local.get(['ladStatus'], (res) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'STATUS_UPDATE' && typeof message.status === 'string') { currentStatus = message.status; chrome.storage.local.set({ladStatus:currentStatus}); }
   if (message.type === 'SESSION_FAILED') { chrome.storage.local.set({isDubbingEnabled:false}); }
-  if (message.type === 'OPEN_AUTODUB_POPUP') {
-    if (!sender.tab?.url?.startsWith('https://www.youtube.com/')) {sendResponse({ok:false});return;}
-    chrome.action.openPopup().then(()=>sendResponse({ok:true})).catch(()=>sendResponse({ok:false}));return true;
+  if (['PLAYER_STATE','PLAYER_SETTINGS','PLAYER_START','PLAYER_STOP'].includes(message.type)) {
+    if (sender.id !== chrome.runtime.id || !sender.tab?.url?.startsWith('https://www.youtube.com/')) {sendResponse({ok:false});return;}
+    const tab=sender.tab;
+    (async()=>{
+      const captures=(await chrome.tabCapture.getCapturedTabs()).filter(c=>c.status==='active'||c.status==='pending');
+      const own=captures.some(c=>c.tabId===tab.id),other=captures.some(c=>c.tabId!==tab.id);
+      if(message.type==='PLAYER_STATE'){
+        const settings=await chrome.storage.local.get(['targetLang','backgroundMode','speed','originalVolume','dubVolume']);
+        const key=await chrome.storage.local.get(['apiKey']);return {ok:true,active:own,otherActive:other,hasKey:Boolean(key.apiKey),settings};
+      }
+      if(message.type==='PLAYER_STOP') {if(own){await stopDubbing();await chrome.storage.local.set({isDubbingEnabled:false});}return {ok:own,error:own?'':'No capture in this tab.'};}
+      if(other)return {ok:false,error:'Dubbing is active in another tab.'};
+      const v=message.settings||{},settings={};
+      if(!own && typeof v.targetLang==='string' && /^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(v.targetLang))settings.targetLang=v.targetLang;
+      if(['mix','ambience','duck'].includes(v.backgroundMode))settings.backgroundMode=v.backgroundMode;
+      for(const [k,min,max] of [['speed',.85,1.25],['originalVolume',0,100],['dubVolume',0,120]])if(typeof v[k]==='number'&&Number.isFinite(v[k]))settings[k]=Math.max(min,Math.min(max,v[k]));
+      await chrome.storage.local.set(settings);
+      if(message.type==='PLAYER_SETTINGS'){chrome.runtime.sendMessage({type:'UPDATE_SETTINGS',settings}).catch(()=>{});return {ok:true};}
+      if(own)return {ok:true};
+      const key=await chrome.storage.local.get(['apiKey']);if(!key.apiKey)return {ok:false,error:'Enter your Gemini API key in the Chrome toolbar.'};
+      const ok=await startDubbing(tab);await chrome.storage.local.set({isDubbingEnabled:ok});return {ok,error:ok?'':'Chrome requires you to open AutoDub from the toolbar once. Then try again.'};
+    })().then(sendResponse).catch(()=>sendResponse({ok:false,error:'AutoDub could not start this session.'}));return true;
   }
   if (message.type === 'GET_STATUS') {
     sendResponse({ status: currentStatus });
@@ -68,12 +87,12 @@ async function setupOffscreenDocument() {
 }
 
 // Remove global currentSession variable since Service Worker can reset
-async function startDubbing() {
+async function startDubbing(selectedTab) {
   try {
     setStatus('Starting...');
     
     // Get the active tab
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = selectedTab || (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab) throw new Error('No active tab found');
 
     let domain = 'unknown';
@@ -118,9 +137,11 @@ async function startDubbing() {
     chrome.tabs.sendMessage(tab.id, { type: 'MUTE_VIDEO' }).catch(() => {});
 
     setStatus('Listening...');
+    return true;
   } catch (error) {
     console.error('Error starting dubbing:', error);
     setStatus('Error: ' + error.message);
+    return false;
   }
 }
 
